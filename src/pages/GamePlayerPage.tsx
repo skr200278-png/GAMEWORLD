@@ -392,11 +392,11 @@ export function GamePlayerPage() {
                 key={`${game.id}_${reloadNonce}`}
                 src={game.gameUrl}
                 title={game.title}
-                sandbox="allow-scripts allow-same-origin allow-pointer-lock"
-                allow="fullscreen; gamepad"
+                sandbox="allow-scripts allow-same-origin allow-pointer-lock allow-forms allow-popups"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen; gamepad"
                 referrerPolicy="no-referrer"
                 onError={() => setIframeError(true)}
-                className="h-full w-full border-0 bg-[#050811]"
+                className="h-full w-full border-0 bg-[#000000] object-contain"
               />
             )}
           </div>
