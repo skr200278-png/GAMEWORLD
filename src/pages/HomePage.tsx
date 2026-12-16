@@ -121,7 +121,7 @@ export function HomePage() {
                     <h1 className="mt-4 font-display text-3xl font-extrabold tracking-tight text-white sm:text-4xl lg:text-5xl [text-wrap:balance]">
                       {heroGame.title}
                     </h1>
-                    <p className="mt-3.5 max-w-xl text-sm leading-relaxed text-purple-100 sm:text-base">
+                    <p className="mt-3.5 max-w-xl text-sm leading-relaxed text-purple-100 sm:text-base line-clamp-2 sm:line-clamp-3">
                       {heroGame.description}
                     </p>
 
