@@ -14,6 +14,8 @@ import { usePortal } from '../context/PortalContext';
 import { useToast } from '../context/ToastContext';
 import { isSafeAssetOrHttpsUrl, isSafeExternalHttpsUrl } from '../lib/validation';
 import { AdPlacementSlot } from './AdPlacementSlot';
+import { PWAInstallButton } from './PWAInstallButton';
+import { OfflineIndicator } from './OfflineIndicator';
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const { user, userProfile, isAdmin, logout } = useAuth();
@@ -61,7 +63,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const hasLogoUrl = Boolean(siteSettings.logoUrl && isSafeAssetOrHttpsUrl(siteSettings.logoUrl));
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#060913] text-slate-100">
+    <div className="min-h-screen flex flex-col bg-[#060913] text-slate-100 relative">
+      <OfflineIndicator />
       {/* Sticky Top Header */}
       <header className="sticky top-0 z-40 h-[68px] border-b border-purple-900/40 bg-[#120a22]/95 backdrop-blur-md shadow-lg">
         <div className="mx-auto flex h-full max-w-[1320px] items-center justify-between gap-4 px-4 sm:px-6 lg:gap-8">
@@ -110,8 +113,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
             </NavLink>
           </nav>
 
-          {/* Zone 3: Primary Controls (Search + Login/Profile) */}
-          <div className="flex items-center gap-3 shrink-0">
+          {/* Zone 3: Primary Controls (Search + PWA Install + Login/Profile) */}
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <PWAInstallButton />
             <button
               type="button"
               onClick={() => setSearchOpen((v) => !v)}

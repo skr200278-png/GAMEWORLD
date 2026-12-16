@@ -36,11 +36,34 @@ export function AdPlacementSlot({
 
     if (!activePlacement || !placement || !hasValidScriptUrl) return;
 
-    const script = document.createElement('script');
-    script.src = placement.scriptUrl;
-    script.async = true;
-    script.referrerPolicy = 'no-referrer-when-downgrade';
-    container.appendChild(script);
+    if (placement.scriptUrl.includes('856df2eb6908747753a717130d509de4')) {
+      const script = document.createElement('script');
+      script.src = placement.scriptUrl;
+      script.async = true;
+      script.setAttribute('data-cfasync', 'false');
+      script.setAttribute('fetchpriority', 'high');
+
+      const div = document.createElement('div');
+      div.id = 'container-856df2eb6908747753a717130d509de4';
+      container.appendChild(div);
+      container.appendChild(script);
+    } else {
+      const win = window as unknown as Record<string, unknown>;
+      const isBanner300 = placement.scriptUrl.includes('74952d1ed977fa3035dbb957459db7eb');
+      win.atOptions = {
+        key: isBanner300 ? '247248a16c8ede1baa1a5843460884f4' : 'cad7e870e7207bc6d1e882cabbf70153',
+        format: 'iframe',
+        height: placement.height || (isBanner300 ? 250 : 50),
+        width: placement.width || (isBanner300 ? 300 : 320),
+        params: {},
+      };
+
+      const script = document.createElement('script');
+      script.src = placement.scriptUrl;
+      script.async = true;
+      script.setAttribute('data-cfasync', 'false');
+      container.appendChild(script);
+    }
 
     return () => {
       container.innerHTML = '';
@@ -58,9 +81,9 @@ export function AdPlacementSlot({
     >
       {activePlacement && placement && (
         <div
-          className="flex w-full max-w-full flex-col items-center justify-center overflow-hidden rounded-xl border border-slate-800/80 bg-[#0b1120] p-3"
+          className="flex w-full max-w-full flex-col items-center justify-center overflow-hidden rounded-xl border border-slate-800/80 bg-[#0b1120] p-3 shadow-lg"
           style={{
-            maxWidth: `${Math.max(300, placement.width || 728)}px`,
+            maxWidth: `${Math.max(300, placement.width || 320)}px`,
           }}
         >
           <span className="mb-2 text-[11px] font-medium text-slate-500">
@@ -68,13 +91,13 @@ export function AdPlacementSlot({
           </span>
 
           {hasValidScriptUrl ? (
-            <div ref={scriptHostRef} className="min-h-[60px] w-full flex items-center justify-center" />
+            <div ref={scriptHostRef} className="min-h-[50px] w-full flex items-center justify-center overflow-hidden" />
           ) : hasValidAdUrl ? (
             <iframe
               title={placement.label || 'Sponsored Banner'}
               src={placement.adUrl}
-              width={placement.width || 728}
-              height={placement.height || 90}
+              width={placement.width || 320}
+              height={placement.height || 50}
               sandbox="allow-scripts allow-popups"
               referrerPolicy="no-referrer-when-downgrade"
               loading="lazy"
