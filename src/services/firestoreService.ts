@@ -3,7 +3,6 @@ import {
   deleteDoc,
   doc,
   documentId,
-  getCountFromServer,
   getDoc,
   getDocs,
   increment,
@@ -19,7 +18,12 @@ import {
   type DocumentData,
   type QueryDocumentSnapshot,
 } from 'firebase/firestore';
-import { DEFAULT_CATEGORIES, DEFAULT_SITE_SETTINGS, SAMPLE_GAMES } from '../data/catalogSeeds';
+import {
+  DEFAULT_CATEGORIES,
+  DEFAULT_SITE_SETTINGS,
+  LEGACY_DEMO_GAME_IDS,
+  isLegacyDemoGame,
+} from '../data/catalogSeeds';
 import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
 import type {
   AdminGrant,
@@ -85,23 +89,17 @@ export async function fetchPublishedGames(options?: {
   sortBy?: 'popular' | 'newest' | 'title';
 }): Promise<{ games: Game[]; fromFirestore: boolean }> {
   const path = 'games';
-  const maxCount = options?.maxCount ?? 200;
+  const maxCount = options?.maxCount ?? 300;
   const sortBy = options?.sortBy ?? 'popular';
   try {
     const q = query(collection(db, path), where('isPublished', '==', true), limit(maxCount));
     const snap = await getDocs(q);
     if (snap.empty) {
-      let fallback = SAMPLE_GAMES.map((g, i) => ({
-        ...g,
-        createdAt: Date.now() - i * 86400_000,
-        updatedAt: Date.now() - i * 86400_000,
-      })) as Game[];
-      if (options?.category && options.category !== 'all') {
-        fallback = fallback.filter((g) => g.category === options.category);
-      }
-      return { games: sortGames(fallback, sortBy), fromFirestore: false };
+      return { games: [], fromFirestore: true };
     }
-    let items = snap.docs.map((d) => d.data() as Game);
+    let items = snap.docs
+      .map((d) => d.data() as Game)
+      .filter((g) => !isLegacyDemoGame(g));
     if (options?.category && options.category !== 'all') {
       items = items.filter((g) => g.category === options.category);
     }
@@ -134,15 +132,9 @@ export async function fetchGamesPage(params: {
     const snap = await getDocs(query(collection(db, path), ...constraints));
     const hasMore = snap.docs.length > params.pageSize;
     const docs = hasMore ? snap.docs.slice(0, params.pageSize) : snap.docs;
-    const games = docs.map((d) => d.data() as Game);
-    if (games.length === 0 && !params.cursor) {
-      return {
-        games: sortGames(SAMPLE_GAMES as Game[], params.sortBy),
-        lastDoc: null,
-        hasMore: false,
-        fromFirestore: false,
-      };
-    }
+    const games = docs
+      .map((d) => d.data() as Game)
+      .filter((g) => !isLegacyDemoGame(g));
     return {
       games,
       lastDoc: docs.length > 0 ? docs[docs.length - 1] : null,
@@ -150,7 +142,6 @@ export async function fetchGamesPage(params: {
       fromFirestore: true,
     };
   } catch (err) {
-    // Fallback when composite index is not yet created in Firebase Console
     const msg = err instanceof Error ? err.message : String(err);
     if (msg.includes('index') || msg.includes('failed-precondition')) {
       const { games, fromFirestore } = await fetchPublishedGames({ maxCount: 250, sortBy: params.sortBy });
@@ -171,13 +162,8 @@ export async function fetchGameBySlug(slug: string): Promise<Game | null> {
     );
     const snap = await getDocs(q);
     if (!snap.empty) {
-      return snap.docs[0].data() as Game;
-    }
-    // Check if Firestore has any published games at all; if empty, check local curated sample
-    const anySnap = await getDocs(query(collection(db, path), where('isPublished', '==', true), limit(1)));
-    if (anySnap.empty) {
-      const sample = SAMPLE_GAMES.find((g) => g.slug === slug);
-      return sample ? ({ ...sample, createdAt: Date.now(), updatedAt: Date.now() } as Game) : null;
+      const found = snap.docs[0].data() as Game;
+      return isLegacyDemoGame(found) ? null : found;
     }
     return null;
   } catch (error) {
@@ -301,13 +287,6 @@ export async function toggleFavorite(game: Game): Promise<boolean> {
   if (!user || !user.emailVerified) {
     throw new Error('Please sign in with a verified email to save favorites.');
   }
-  if (game.isLocalSample) {
-    // Verify doc exists in Firestore before saving relational favorite
-    const gameSnap = await getDoc(doc(db, 'games', game.id));
-    if (!gameSnap.exists()) {
-      throw new Error('This sample game has not been synced to the live database yet.');
-    }
-  }
   const favId = `${user.uid}_${game.id}`;
   const path = `favorites/${favId}`;
   try {
@@ -383,18 +362,17 @@ export async function recordGamePlay(game: Game): Promise<void> {
 
   const gameRef = doc(db, 'games', game.id);
   const gameSnap = await getDoc(gameRef);
+  if (!gameSnap.exists()) return;
 
   const histId = `${user.uid}_${game.id}`;
   const histPath = `playHistory/${histId}`;
-  if (gameSnap.exists()) {
-    try {
-      await updateDoc(gameRef, {
-        playCount: increment(1),
-        updatedAt: serverTimestamp(),
-      });
-    } catch (error) {
-      handleFirestoreError(error, OperationType.UPDATE, `games/${game.id}`);
-    }
+  try {
+    await updateDoc(gameRef, {
+      playCount: increment(1),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `games/${game.id}`);
   }
 
   try {
@@ -430,15 +408,94 @@ export async function recordGamePlay(game: Game): Promise<void> {
 // Admin Operations (Enforced Server-Side by firestore.rules)
 // ---------------------------------------------------------------------------
 
-export async function fetchAllGamesAdmin(): Promise<Game[]> {
+export async function fetchAllGamesAdmin(maxLimit = 1000): Promise<Game[]> {
   const path = 'games';
   try {
-    const snap = await getDocs(query(collection(db, path), limit(500)));
+    const snap = await getDocs(query(collection(db, path), limit(maxLimit)));
     return snap.docs
       .map((d) => d.data() as Game)
       .sort((a, b) => toMillis(b.updatedAt) - toMillis(a.updatedAt));
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function detectLegacyDemoGamesAdmin(): Promise<Game[]> {
+  const found = new Map<string, Game>();
+  try {
+    // Targeted single query for the 10 known demo game IDs (Firestore 'in' supports up to 30)
+    const [idSnap, providerSnap] = await Promise.all([
+      getDocs(query(collection(db, 'games'), where(documentId(), 'in', [...LEGACY_DEMO_GAME_IDS]))),
+      getDocs(query(collection(db, 'games'), where('provider', '==', 'GameWorld Originals'), limit(100))),
+    ]);
+    for (const d of [...idSnap.docs, ...providerSnap.docs]) {
+      const g = d.data() as Game;
+      if (isLegacyDemoGame(g)) {
+        found.set(g.id, g);
+      }
+    }
+    return Array.from(found.values());
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'games');
+  }
+}
+
+export async function cleanupLegacyDemoGamesAdmin(extraLoadedGames?: Game[]): Promise<{
+  deletedCount: number;
+  deletedIds: string[];
+}> {
+  const targets = new Map<string, Game>();
+  const detected = await detectLegacyDemoGamesAdmin();
+  for (const g of detected) {
+    targets.set(g.id, g);
+  }
+  if (extraLoadedGames) {
+    for (const g of extraLoadedGames) {
+      if (isLegacyDemoGame(g)) {
+        targets.set(g.id, g);
+      }
+    }
+  }
+
+  const ids = Array.from(targets.keys());
+  if (ids.length === 0) {
+    return { deletedCount: 0, deletedIds: [] };
+  }
+
+  for (let i = 0; i < ids.length; i += 200) {
+    const chunk = ids.slice(i, i + 200);
+    const batch = writeBatch(db);
+    for (const id of chunk) {
+      batch.delete(doc(db, 'games', id));
+    }
+    try {
+      await batch.commit();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, 'games');
+    }
+  }
+
+  return { deletedCount: ids.length, deletedIds: ids };
+}
+
+export async function ensureCategoriesSeededAdmin(): Promise<void> {
+  const existingSnap = await getDocs(query(collection(db, 'categories'), limit(100)));
+  const existingIds = new Set(existingSnap.docs.map((d) => d.id));
+  const missing = DEFAULT_CATEGORIES.filter((c) => !existingIds.has(c.id));
+  if (missing.length === 0) return;
+
+  const batch = writeBatch(db);
+  for (const cat of missing) {
+    batch.set(doc(db, 'categories', cat.id), {
+      ...cat,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  }
+  try {
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'categories');
   }
 }
 
@@ -479,6 +536,30 @@ export async function saveGameAdmin(
   }
 }
 
+export async function bulkSetPublishedAdmin(
+  games: Game[],
+  isPublished: boolean
+): Promise<number> {
+  let updated = 0;
+  for (let i = 0; i < games.length; i += 200) {
+    const chunk = games.slice(i, i + 200);
+    const batch = writeBatch(db);
+    for (const g of chunk) {
+      batch.update(doc(db, 'games', g.id), {
+        isPublished,
+        updatedAt: serverTimestamp(),
+      });
+    }
+    try {
+      await batch.commit();
+      updated += chunk.length;
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, 'games');
+    }
+  }
+  return updated;
+}
+
 export async function deleteGameAdmin(gameId: string): Promise<void> {
   const path = `games/${gameId}`;
   try {
@@ -489,8 +570,15 @@ export async function deleteGameAdmin(gameId: string): Promise<void> {
 }
 
 export async function batchImportGamesAdmin(
-  games: Omit<Game, 'createdAt' | 'updatedAt'>[]
+  games: Omit<Game, 'createdAt' | 'updatedAt'>[],
+  options?: {
+    existingGameIds?: Set<string>;
+    onProgress?: (done: number, total: number) => void;
+  }
 ): Promise<{ imported: number; failed: string[] }> {
+  await ensureCategoriesSeededAdmin();
+
+  const existingIds = options?.existingGameIds ?? new Set<string>();
   const failed: string[] = [];
   let imported = 0;
   // Firestore batches hold up to 500 operations; chunk by 200 for safety
@@ -498,15 +586,38 @@ export async function batchImportGamesAdmin(
     const chunk = games.slice(i, i + 200);
     const batch = writeBatch(db);
     for (const g of chunk) {
-      batch.set(doc(db, 'games', g.id), {
-        ...g,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
+      const ref = doc(db, 'games', g.id);
+      if (existingIds.has(g.id)) {
+        batch.update(ref, {
+          title: g.title,
+          slug: g.slug,
+          description: g.description,
+          thumbnailUrl: g.thumbnailUrl,
+          category: g.category,
+          categoryName: g.categoryName,
+          gameUrl: g.gameUrl,
+          provider: g.provider,
+          instructions: g.instructions,
+          isPublished: Boolean(g.isPublished),
+          isFeatured: Boolean(g.isFeatured),
+          isRecommended: Boolean(g.isRecommended),
+          playCount: g.playCount,
+          tags: g.tags,
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        batch.set(ref, {
+          ...g,
+          isPublished: Boolean(g.isPublished),
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
     }
     try {
       await batch.commit();
       imported += chunk.length;
+      options?.onProgress?.(imported, games.length);
     } catch (error) {
       failed.push(error instanceof Error ? error.message : String(error));
     }
@@ -628,68 +739,89 @@ export async function saveSiteSettingsAdmin(settings: Omit<SiteSettings, 'update
   }
 }
 
+export function computeAdminDashboardStats(params: {
+  games: Game[];
+  usersCount: number;
+  categoriesCount: number;
+}): {
+  publishedGames: number;
+  draftGames: number;
+  totalUsers: number;
+  totalCategories: number;
+  totalPlays: number;
+} {
+  let publishedGames = 0;
+  let draftGames = 0;
+  let totalPlays = 0;
+  for (const g of params.games) {
+    if (g.isPublished) publishedGames++;
+    else draftGames++;
+    totalPlays += Number(g.playCount) || 0;
+  }
+  return {
+    publishedGames,
+    draftGames,
+    totalUsers: params.usersCount,
+    totalCategories: params.categoriesCount,
+    totalPlays,
+  };
+}
+
 export async function getAdminDashboardStats(): Promise<{
   publishedGames: number;
+  draftGames: number;
   totalUsers: number;
   totalCategories: number;
   totalPlays: number;
 }> {
   try {
-    const [gamesCountSnap, usersCountSnap, catsCountSnap, gamesSnap] = await Promise.all([
-      getCountFromServer(query(collection(db, 'games'), where('isPublished', '==', true))),
-      getCountFromServer(collection(db, 'users')),
-      getCountFromServer(collection(db, 'categories')),
-      getDocs(query(collection(db, 'games'), limit(500))),
+    const [gamesSnap, usersSnap, catsSnap] = await Promise.all([
+      getDocs(query(collection(db, 'games'), limit(2500))),
+      getDocs(query(collection(db, 'users'), limit(500))),
+      getDocs(query(collection(db, 'categories'), limit(100))),
     ]);
-    const totalPlays = gamesSnap.docs.reduce((acc, d) => acc + ((d.data().playCount as number) || 0), 0);
-    return {
-      publishedGames: gamesCountSnap.data().count,
-      totalUsers: usersCountSnap.data().count,
-      totalCategories: catsCountSnap.data().count,
-      totalPlays,
-    };
+    return computeAdminDashboardStats({
+      games: gamesSnap.docs.map((d) => d.data() as Game),
+      usersCount: usersSnap.size,
+      categoriesCount: catsSnap.size,
+    });
   } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, 'admin-stats');
+    handleFirestoreError(error, OperationType.LIST, 'games');
   }
 }
 
-export async function seedInitialCatalogAdmin(): Promise<{ categoriesCount: number; gamesCount: number }> {
-  // Explicitly triggered only by an authenticated Admin from the Admin Dashboard
-  const batch1 = writeBatch(db);
-  for (const cat of DEFAULT_CATEGORIES) {
-    batch1.set(doc(db, 'categories', cat.id), {
-      ...cat,
-      createdAt: serverTimestamp(),
+export async function syncCategoriesAndSettingsAdmin(): Promise<{ categoriesCount: number }> {
+  try {
+    const existingSnap = await getDocs(query(collection(db, 'categories'), limit(100)));
+    const existingIds = new Set(existingSnap.docs.map((d) => d.id));
+
+    const batch = writeBatch(db);
+    for (const cat of DEFAULT_CATEGORIES) {
+      const ref = doc(db, 'categories', cat.id);
+      if (existingIds.has(cat.id)) {
+        batch.update(ref, {
+          name: cat.name,
+          slug: cat.slug,
+          description: cat.description,
+          iconName: cat.iconName,
+          displayOrder: cat.displayOrder,
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        batch.set(ref, {
+          ...cat,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+    }
+    batch.set(doc(db, 'siteSettings', 'general'), {
+      ...DEFAULT_SITE_SETTINGS,
       updatedAt: serverTimestamp(),
     });
-  }
-  batch1.set(doc(db, 'siteSettings', 'general'), {
-    ...DEFAULT_SITE_SETTINGS,
-    updatedAt: serverTimestamp(),
-  });
-  try {
-    await batch1.commit();
+    await batch.commit();
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, 'categories');
   }
-
-  const batch2 = writeBatch(db);
-  for (const g of SAMPLE_GAMES) {
-    const { isLocalSample: _unused, ...cleanGame } = g;
-    batch2.set(doc(db, 'games', cleanGame.id), {
-      ...cleanGame,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-  }
-  try {
-    await batch2.commit();
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, 'games');
-  }
-
-  return {
-    categoriesCount: DEFAULT_CATEGORIES.length,
-    gamesCount: SAMPLE_GAMES.length,
-  };
+  return { categoriesCount: DEFAULT_CATEGORIES.length };
 }

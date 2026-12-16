@@ -6,12 +6,14 @@ import { CategoryIcon } from '../components/CategoryIcon';
 import { GameArtwork } from '../components/GameArtwork';
 import { GameCard } from '../components/GameCard';
 import { SeoHead } from '../components/SeoHead';
+import { useAuth } from '../context/AuthContext';
 import { usePortal } from '../context/PortalContext';
 import { getCategoryTheme } from '../lib/categoryThemes';
 import { toMillis } from '../services/firestoreService';
 
 export function HomePage() {
   const { games, categories, siteSettings, loading } = usePortal();
+  const { isAdmin } = useAuth();
   const [selectedHeroSlug, setSelectedHeroSlug] = useState<string | null>(null);
 
   const featuredGames = useMemo(() => {
@@ -192,7 +194,50 @@ export function HomePage() {
               </div>
             ) : loading ? (
               <div className="h-[380px] rounded-3xl border border-purple-900 bg-[#190e32] animate-pulse" />
-            ) : null}
+            ) : (
+              <div className="relative overflow-hidden rounded-3xl border border-purple-500/35 bg-[#190e32] p-8 sm:p-12 shadow-2xl">
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 opacity-85"
+                  style={{
+                    background:
+                      'radial-gradient(circle at 18% 20%, rgba(168,85,247,0.32), transparent 52%), radial-gradient(circle at 82% 80%, rgba(56,189,248,0.24), transparent 55%)',
+                  }}
+                />
+                <div className="relative max-w-2xl">
+                  <span className="inline-flex items-center gap-1.5 rounded-xl border border-purple-400/40 bg-purple-500/15 px-3 py-1 text-xs font-bold text-purple-200">
+                    <Sparkles className="h-3.5 w-3.5" />
+                    {siteSettings.siteName} Catalog
+                  </span>
+                  <h1 className="mt-4 font-display text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
+                    {siteSettings.tagline || 'Play More. Explore More.'}
+                  </h1>
+                  <p className="mt-3 text-sm leading-relaxed text-purple-100 sm:text-base">
+                    {isAdmin
+                      ? 'All demo games have been removed. Open the Admin Console to import the Playgama catalog as drafts and approve games to publish.'
+                      : 'Fresh HTML5 games are currently being curated and reviewed for release. Explore our 15 game categories below or check back shortly.'}
+                  </p>
+                  <div className="mt-6 flex flex-wrap items-center gap-3">
+                    {isAdmin && (
+                      <Link
+                        to="/admin"
+                        className="inline-flex h-11 items-center gap-2 rounded-xl bg-gradient-to-r from-purple-600 to-cyan-500 px-6 text-sm font-bold text-white shadow-lg hover:opacity-95"
+                      >
+                        Open Admin Console
+                        <ArrowRight className="h-4 w-4" />
+                      </Link>
+                    )}
+                    <Link
+                      to="/categories"
+                      className="inline-flex h-11 items-center gap-2 rounded-xl border border-purple-500/40 bg-[#221342] px-6 text-sm font-semibold text-purple-100 hover:border-purple-400 hover:text-white"
+                    >
+                      Browse Categories
+                      <ArrowRight className="h-4 w-4" />
+                    </Link>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         </section>
 
@@ -201,6 +246,7 @@ export function HomePage() {
         </div>
 
         {/* Section 2: Trending Games (Deep Navy bg-[#060913]) */}
+        {games.length > 0 && (
         <section className="bg-[#060913] py-10 sm:py-14 border-b border-slate-800/60">
           <div className="mx-auto max-w-[1320px] px-4 sm:px-6">
             <div className="mb-6 flex items-center justify-between gap-4">
@@ -228,8 +274,10 @@ export function HomePage() {
             </div>
           </div>
         </section>
+        )}
 
         {/* Section 3: Popular Games (Dark Charcoal bg-[#0f1218]) */}
+        {games.length > 0 && (
         <section className="bg-[#0f1218] py-10 sm:py-14 border-b border-slate-800/60">
           <div className="mx-auto max-w-[1320px] px-4 sm:px-6">
             <div className="mb-6 flex items-center justify-between gap-4">
@@ -256,12 +304,14 @@ export function HomePage() {
             </div>
           </div>
         </section>
+        )}
 
         <div className="mx-auto w-full max-w-[1320px] px-4 sm:px-6">
           <AdPlacementSlot slot="betweenSections" />
         </div>
 
         {/* Section 4: Recently Added (Dark Blue bg-[#081226]) */}
+        {games.length > 0 && (
         <section className="bg-[#081226] py-10 sm:py-14 border-b border-blue-950">
           <div className="mx-auto max-w-[1320px] px-4 sm:px-6">
             <div className="mb-6 flex items-center justify-between gap-4">
@@ -288,8 +338,10 @@ export function HomePage() {
             </div>
           </div>
         </section>
+        )}
 
         {/* Section 5: Recommended Games (Dark Purple bg-[#120a22]) */}
+        {games.length > 0 && (
         <section className="bg-[#120a22] py-10 sm:py-14 border-b border-purple-950">
           <div className="mx-auto max-w-[1320px] px-4 sm:px-6">
             <div className="mb-6 flex items-center justify-between gap-4">
@@ -316,6 +368,7 @@ export function HomePage() {
             </div>
           </div>
         </section>
+        )}
 
         {/* Section 6: Browse by Category (Deep Navy bg-[#060913]) */}
         <section className="bg-[#060913] py-10 sm:py-14 border-b border-slate-800/60">
@@ -386,6 +439,7 @@ export function HomePage() {
         </section>
 
         {/* Section 7: Most Played Games (Dark Charcoal bg-[#0f1218]) */}
+        {games.length > 0 && (
         <section className="bg-[#0f1218] py-10 sm:py-14">
           <div className="mx-auto max-w-[1320px] px-4 sm:px-6">
             <div className="mb-6 flex items-center justify-between gap-4">
@@ -465,6 +519,7 @@ export function HomePage() {
             </div>
           </div>
         </section>
+        )}
       </div>
     </>
   );

@@ -42,17 +42,14 @@ service cloud.firestore {
     function isValidUrlOrEmpty(val) {
       return val is string && val.size() <= 500 && (
         val == '' ||
-        val.matches('^https://.*') ||
-        val.matches('^/play/[a-z0-9\\-]+/index\\.html$') ||
-        val.matches('^/src/assets/images/[a-zA-Z0-9_\\-]+\\.(jpg|jpeg|png|webp)$')
+        val.matches('^https://.*')
       );
     }
 
     function isValidGameUrl(val) {
       return val is string && val.size() <= 500 && (
         val == '' ||
-        val.matches('^https://.*') ||
-        val.matches('^/play/[a-z0-9\\-]+/index\\.html$')
+        val.matches('^https://.*')
       );
     }
 
@@ -69,21 +66,6 @@ service cloud.firestore {
 
     function isOwner(userId) {
       return isSignedIn() && request.auth.uid == userId;
-    }
-
-    function isSampleGameId(gameId) {
-      return gameId in [
-        'apex-drift-circuit',
-        'void-vanguard',
-        'chrono-labyrinth',
-        'apex-striker',
-        'skyward-odyssey',
-        'crown-gambit',
-        'prism-breaker',
-        'cobalt-21',
-        'pulse-reflex',
-        'bastion-grid'
-      ];
     }
 
     // -------------------------------------------------------------------------
@@ -318,7 +300,7 @@ service cloud.firestore {
         && isValidPlayHistory(incoming())
         && historyId == (request.auth.uid + '_' + incoming().gameId)
         && incoming().playCount == 1
-        && (isSampleGameId(incoming().gameId) || exists(/databases/$(database)/documents/games/$(incoming().gameId)));
+        && exists(/databases/$(database)/documents/games/$(incoming().gameId));
       allow update: if isValidCompositeId(historyId)
         && isVerifiedUser()
         && isValidPlayHistory(incoming())

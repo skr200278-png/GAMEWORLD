@@ -48,7 +48,6 @@ export interface Game {
   tags: string[];
   createdAt?: unknown;
   updatedAt?: unknown;
-  isLocalSample?: boolean;
 }
 
 export interface FavoriteRecord {

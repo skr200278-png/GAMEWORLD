@@ -1,5 +1,39 @@
 import type { Category, Game, SiteSettings } from '../types';
 
+export const LEGACY_DEMO_GAME_IDS = [
+  'apex-drift-circuit',
+  'void-vanguard',
+  'chrono-labyrinth',
+  'apex-striker',
+  'skyward-odyssey',
+  'crown-gambit',
+  'prism-breaker',
+  'cobalt-21',
+  'pulse-reflex',
+  'bastion-grid',
+] as const;
+
+const LEGACY_DEMO_ID_SET = new Set<string>(LEGACY_DEMO_GAME_IDS);
+
+export function isLegacyDemoGame(
+  game: Pick<Game, 'id' | 'slug' | 'provider' | 'gameUrl'>
+): boolean {
+  const id = (game.id || '').trim().toLowerCase();
+  const slug = (game.slug || '').trim().toLowerCase();
+  const url = (game.gameUrl || '').trim().toLowerCase();
+
+  // Any game using a real external HTTPS URL is never a local demo bundle
+  if (url.startsWith('https://')) {
+    return false;
+  }
+
+  return (
+    url.startsWith('/play/') ||
+    LEGACY_DEMO_ID_SET.has(id) ||
+    LEGACY_DEMO_ID_SET.has(slug)
+  );
+}
+
 export const DEFAULT_CATEGORIES: Omit<Category, 'createdAt' | 'updatedAt'>[] = [
   {
     id: 'action',
@@ -13,7 +47,7 @@ export const DEFAULT_CATEGORIES: Omit<Category, 'createdAt' | 'updatedAt'>[] = [
     id: 'adventure',
     name: 'Adventure',
     slug: 'adventure',
-    description: 'Explore distant realms, navigate hazards, and uncover hidden runes.',
+    description: 'Explore distant realms, navigate hazards, and uncover hidden quests.',
     iconName: 'Compass',
     displayOrder: 2,
   },
@@ -120,209 +154,6 @@ export const DEFAULT_CATEGORIES: Omit<Category, 'createdAt' | 'updatedAt'>[] = [
     description: 'Precision timing, reaction speed, and hand-eye mastery.',
     iconName: 'Zap',
     displayOrder: 15,
-  },
-];
-
-export const SAMPLE_GAMES: Omit<Game, 'createdAt' | 'updatedAt'>[] = [
-  {
-    id: 'apex-drift-circuit',
-    title: 'Apex Drift Circuit',
-    slug: 'apex-drift-circuit',
-    description:
-      'Carve through rain-slicked elevated highway lanes at midnight. Thread past rival racers, collect emerald nitro orbs, and push your top speed across four lanes.',
-    thumbnailUrl: '/src/assets/images/hero_apex_drift_1797328585709.jpg',
-    category: 'racing',
-    categoryName: 'Racing',
-    gameUrl: '/play/apex-drift-circuit/index.html',
-    provider: 'GameWorld Originals',
-    instructions:
-      'Use Left/Right Arrow keys or A/D (or on-screen touch controls on mobile) to steer between lanes. Avoid rival cars and collect emerald orbs for +150 bonus points.',
-    isPublished: true,
-    isFeatured: true,
-    isRecommended: true,
-    playCount: 418,
-    tags: ['racing', 'drift', 'arcade'],
-    isLocalSample: true,
-  },
-  {
-    id: 'void-vanguard',
-    title: 'Void Vanguard',
-    slug: 'void-vanguard',
-    description:
-      'Pilot an orbital interceptor through escalating waves of automated drones. Track incoming trajectories and preserve your three-layer hull shield.',
-    thumbnailUrl: '/src/assets/images/thumb_void_vanguard_1797328584816.jpg',
-    category: 'shooting',
-    categoryName: 'Shooting',
-    gameUrl: '/play/void-vanguard/index.html',
-    provider: 'GameWorld Originals',
-    instructions:
-      'Move your fighter using the mouse pointer, touch drag, or Arrow/WASD keys. Plasma cannons fire automatically as you weave through drone waves.',
-    isPublished: true,
-    isFeatured: true,
-    isRecommended: true,
-    playCount: 312,
-    tags: ['sci-fi', 'shooter', 'waves'],
-    isLocalSample: true,
-  },
-  {
-    id: 'chrono-labyrinth',
-    title: 'Chrono Labyrinth',
-    slug: 'chrono-labyrinth',
-    description:
-      'Realign the ancient obsidian monoliths in sequential order from 1 to 15. Every shuffle generates a solvable spatial configuration to solve in minimal moves.',
-    thumbnailUrl: '/src/assets/images/thumb_chrono_labyrinth_1797328584803.jpg',
-    category: 'puzzle',
-    categoryName: 'Puzzle',
-    gameUrl: '/play/chrono-labyrinth/index.html',
-    provider: 'GameWorld Originals',
-    instructions:
-      'Click or tap any numbered stone tile adjacent to the empty slot to slide it into place. Align tiles 1 through 15 in ascending order.',
-    isPublished: true,
-    isFeatured: true,
-    isRecommended: true,
-    playCount: 264,
-    tags: ['logic', 'tiles', 'brain'],
-    isLocalSample: true,
-  },
-  {
-    id: 'apex-striker',
-    title: 'Apex Striker',
-    slug: 'apex-striker',
-    description:
-      'Step up to the penalty spot under stadium floodlights. Read the keeper’s lateral pace and bend precision shots into the upper corners to build your streak.',
-    thumbnailUrl: '/src/assets/images/thumb_apex_striker_1797328585650.jpg',
-    category: 'sports',
-    categoryName: 'Sports',
-    gameUrl: '/play/apex-striker/index.html',
-    provider: 'GameWorld Originals',
-    instructions:
-      'Click or tap anywhere inside the goal frame to strike the ball toward that target. Beat the moving goalkeeper to extend your consecutive goal streak.',
-    isPublished: true,
-    isFeatured: false,
-    isRecommended: true,
-    playCount: 229,
-    tags: ['soccer', 'penalty', 'sports'],
-    isLocalSample: true,
-  },
-  {
-    id: 'skyward-odyssey',
-    title: 'Skyward Odyssey',
-    slug: 'skyward-odyssey',
-    description:
-      'Sprint across suspended basalt cliffs and floating stone arches at twilight. Time your double jumps to clear wide chasms and gather emerald runes.',
-    thumbnailUrl: '/src/assets/images/thumb_skyward_odyssey_1797328585386.jpg',
-    category: 'adventure',
-    categoryName: 'Adventure',
-    gameUrl: '/play/skyward-odyssey/index.html',
-    provider: 'GameWorld Originals',
-    instructions:
-      'Press Space, Up Arrow, or click/tap to jump. Press a second time in mid-air to perform a double jump over wide cliff gaps.',
-    isPublished: true,
-    isFeatured: false,
-    isRecommended: true,
-    playCount: 195,
-    tags: ['platformer', 'runner', 'adventure'],
-    isLocalSample: true,
-  },
-  {
-    id: 'crown-gambit',
-    title: 'Crown Gambit',
-    slug: 'crown-gambit',
-    description:
-      'Command a compact 6x6 royal guard against an opportunistic tactical AI. Outmaneuver knights, rooks, and pawns to capture the opposing king.',
-    thumbnailUrl: '/src/assets/images/thumb_crown_gambit_1797328585844.jpg',
-    category: 'board-games',
-    categoryName: 'Board Games',
-    gameUrl: '/play/crown-gambit/index.html',
-    provider: 'GameWorld Originals',
-    instructions:
-      'Click any blue piece to highlight valid moves, then click a highlighted square to move or capture. Capture the emerald king to win the match.',
-    isPublished: true,
-    isFeatured: false,
-    isRecommended: true,
-    playCount: 184,
-    tags: ['chess', 'board', 'tactics'],
-    isLocalSample: true,
-  },
-  {
-    id: 'prism-breaker',
-    title: 'Prism Breaker',
-    slug: 'prism-breaker',
-    description:
-      'Deflect the kinetic sphere across five rows of crystalline tiles. Angle rebounds off the paddle edges to clear the board before losing all three lives.',
-    thumbnailUrl: '/src/assets/images/thumb_prism_breaker_1797335449109.jpg',
-    category: 'arcade',
-    categoryName: 'Arcade',
-    gameUrl: '/play/prism-breaker/index.html',
-    provider: 'GameWorld Originals',
-    instructions:
-      'Move your paddle with the mouse, touch drag, or Left/Right Arrow keys to keep the ball in play and shatter all prism blocks.',
-    isPublished: true,
-    isFeatured: false,
-    isRecommended: false,
-    playCount: 152,
-    tags: ['brick-breaker', 'retro', 'arcade'],
-    isLocalSample: true,
-  },
-  {
-    id: 'cobalt-21',
-    title: 'Cobalt 21',
-    slug: 'cobalt-21',
-    description:
-      'Play clean, brisk hands of classic 21 against the house dealer. Weigh risk on every draw, manage your chip bankroll, and hit natural Blackjacks.',
-    thumbnailUrl: '/src/assets/images/thumb_cobalt_21_1797335449228.jpg',
-    category: 'card-games',
-    categoryName: 'Card Games',
-    gameUrl: '/play/cobalt-21/index.html',
-    provider: 'GameWorld Originals',
-    instructions:
-      'Click Deal Hand to start. Choose Hit to draw another card toward 21, or Stand to challenge the dealer’s hand.',
-    isPublished: true,
-    isFeatured: false,
-    isRecommended: false,
-    playCount: 141,
-    tags: ['cards', 'blackjack', 'tabletop'],
-    isLocalSample: true,
-  },
-  {
-    id: 'pulse-reflex',
-    title: 'Pulse Reflex',
-    slug: 'pulse-reflex',
-    description:
-      'Test your pointer precision in a focused 30-second reflex drill. Strike shrinking targets cleanly to maximize hit count and maintain high accuracy.',
-    thumbnailUrl: '/src/assets/images/thumb_pulse_reflex_1797335449243.jpg',
-    category: 'skill-games',
-    categoryName: 'Skill Games',
-    gameUrl: '/play/pulse-reflex/index.html',
-    provider: 'GameWorld Originals',
-    instructions:
-      'Click or tap inside the shrinking rings before they collapse. Missed clicks reduce your accuracy percentage.',
-    isPublished: true,
-    isFeatured: false,
-    isRecommended: false,
-    playCount: 128,
-    tags: ['aim', 'reflex', 'precision'],
-    isLocalSample: true,
-  },
-  {
-    id: 'bastion-grid',
-    title: 'Bastion Grid',
-    slug: 'bastion-grid',
-    description:
-      'Claim high-value sectors on a 6x6 tactical grid. Placing a stronger node adjacent to rival territory flips neighboring tiles to your command.',
-    thumbnailUrl: '/src/assets/images/thumb_bastion_grid_1797335449100.jpg',
-    category: 'strategy',
-    categoryName: 'Strategy',
-    gameUrl: '/play/bastion-grid/index.html',
-    provider: 'GameWorld Originals',
-    instructions:
-      'Click any open numbered node to claim it. Adjacent enemy nodes with a lower value convert to your color automatically.',
-    isPublished: true,
-    isFeatured: false,
-    isRecommended: true,
-    playCount: 119,
-    tags: ['grid', 'territory', 'strategy'],
-    isLocalSample: true,
   },
 ];
 

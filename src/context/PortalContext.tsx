@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { DEFAULT_CATEGORIES, DEFAULT_SITE_SETTINGS, SAMPLE_GAMES } from '../data/catalogSeeds';
+import { DEFAULT_CATEGORIES, DEFAULT_SITE_SETTINGS } from '../data/catalogSeeds';
 import {
   fetchCategories,
   fetchPublishedGames,
@@ -19,7 +19,7 @@ interface PortalContextValue {
 const PortalContext = createContext<PortalContextValue | null>(null);
 
 export function PortalProvider({ children }: { children: React.ReactNode }) {
-  const [games, setGames] = useState<Game[]>(SAMPLE_GAMES as Game[]);
+  const [games, setGames] = useState<Game[]>([]);
   const [categories, setCategories] = useState<Category[]>(DEFAULT_CATEGORIES as Category[]);
   const [siteSettings, setSiteSettings] = useState<SiteSettings>(
     DEFAULT_SITE_SETTINGS as SiteSettings
@@ -40,7 +40,7 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
       setSiteSettings(settingsRes);
       setFromFirestore(gameRes.fromFirestore || catRes.fromFirestore);
     } catch {
-      // Keep default fallback catalog if network fails
+      // Keep current state cleanly with zero demo fallbacks
     } finally {
       setLoading(false);
     }

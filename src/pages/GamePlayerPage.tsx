@@ -94,7 +94,6 @@ export function GamePlayerPage() {
     return isSafeGameSourceUrl(game.gameUrl);
   }, [game]);
 
-  const isInternalBundle = Boolean(game?.gameUrl?.startsWith('/play/'));
   const isExternalSource = Boolean(game?.gameUrl && isSafeExternalHttpsUrl(game.gameUrl));
 
   const sameCategoryGames = useMemo(() => {
@@ -289,7 +288,7 @@ export function GamePlayerPage() {
               borderColor: atmosphere.stageBorder,
               boxShadow: atmosphere.stageGlow,
             }}
-            className="relative aspect-[16/10] w-full overflow-hidden rounded-3xl border bg-[#080d1a] sm:aspect-[16/9]"
+            className="relative min-h-[300px] sm:min-h-0 aspect-[16/10] w-full overflow-hidden rounded-3xl border bg-[#080d1a] sm:aspect-[16/9]"
           >
             <div
               aria-hidden="true"
@@ -343,21 +342,23 @@ export function GamePlayerPage() {
                 </div>
               </div>
             ) : !isPlaying ? (
-              <div className="relative flex h-full w-full items-center justify-center">
-                <GameArtwork
-                  src={game.thumbnailUrl}
-                  title={game.title}
-                  category={game.category}
-                  priority
-                  className="h-full w-full object-cover opacity-60"
-                />
+              <div className="relative flex h-full w-full items-center justify-center p-4 sm:p-6">
+                <div className="pointer-events-none absolute inset-0 h-full w-full overflow-hidden">
+                  <GameArtwork
+                    src={game.thumbnailUrl}
+                    title={game.title}
+                    category={game.category}
+                    priority
+                    className="h-full w-full object-cover opacity-60"
+                  />
+                </div>
                 <div
-                  className="absolute inset-0"
+                  className="pointer-events-none absolute inset-0"
                   style={{ background: atmosphere.overlayGradient }}
                 />
-                <div className="relative z-10 flex flex-col items-center px-6 text-center">
+                <div className="relative z-10 flex w-full max-w-2xl flex-col items-center text-center">
                   <span
-                    className="mb-3 inline-flex items-center rounded-xl border px-3.5 py-1.5 text-xs font-extrabold uppercase tracking-widest backdrop-blur-md shadow-lg"
+                    className="mb-2.5 sm:mb-3 inline-flex items-center rounded-xl border px-3 py-1 sm:px-3.5 sm:py-1.5 text-[11px] sm:text-xs font-extrabold uppercase tracking-widest backdrop-blur-md shadow-lg"
                     style={{
                       backgroundColor: theme.badgeBg,
                       borderColor: theme.badgeBorder,
@@ -366,10 +367,10 @@ export function GamePlayerPage() {
                   >
                     {game.categoryName}
                   </span>
-                  <h2 className="font-display text-3xl font-extrabold text-white drop-shadow-xl sm:text-5xl">
+                  <h2 className="font-display text-2xl font-extrabold leading-tight text-white drop-shadow-xl sm:text-4xl lg:text-5xl line-clamp-2 [overflow-wrap:anywhere]">
                     {game.title}
                   </h2>
-                  <p className="mt-3 max-w-md text-sm sm:text-base text-purple-100 font-medium">
+                  <p className="mt-2 sm:mt-3 max-w-md text-xs sm:text-base text-purple-100 font-medium">
                     Instant HTML5 · {game.provider}
                   </p>
                   <button
@@ -379,9 +380,9 @@ export function GamePlayerPage() {
                       background: theme.buttonGradient,
                       color: theme.buttonText,
                     }}
-                    className="mt-7 inline-flex h-14 items-center gap-3 rounded-2xl px-9 text-lg font-extrabold shadow-2xl transition-transform duration-200 hover:scale-105"
+                    className="mt-5 sm:mt-7 inline-flex h-12 sm:h-14 items-center gap-2.5 sm:gap-3 rounded-2xl px-7 sm:px-9 text-base sm:text-lg font-extrabold shadow-2xl transition-transform duration-200 hover:scale-105"
                   >
-                    <Play className="h-6 w-6 fill-current" />
+                    <Play className="h-5 w-5 sm:h-6 sm:w-6 fill-current" />
                     Play Game
                   </button>
                 </div>
@@ -391,11 +392,7 @@ export function GamePlayerPage() {
                 key={`${game.id}_${reloadNonce}`}
                 src={game.gameUrl}
                 title={game.title}
-                sandbox={
-                  isInternalBundle
-                    ? 'allow-scripts allow-pointer-lock'
-                    : 'allow-scripts allow-same-origin allow-pointer-lock'
-                }
+                sandbox="allow-scripts allow-same-origin allow-pointer-lock"
                 allow="fullscreen; gamepad"
                 referrerPolicy="no-referrer"
                 onError={() => setIframeError(true)}
