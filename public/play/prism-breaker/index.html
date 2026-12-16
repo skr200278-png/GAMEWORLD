@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <title>Prism Breaker</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    html, body { width: 100%; height: 100%; background: #060913; color: #f8fafc; font-family: system-ui, sans-serif; overflow: hidden; }
+    canvas { display: block; width: 100%; height: 100%; }
+    .hud { position: fixed; top: 12px; left: 12px; background: rgba(10,16,32,0.85); border: 1px solid rgba(59,130,246,0.3); padding: 8px 14px; border-radius: 10px; font-size: 13px; display: flex; gap: 16px; pointer-events: none; font-variant-numeric: tabular-nums; }
+    .val { color: #38bdf8; font-weight: 700; }
+    .overlay { position: fixed; inset: 0; background: rgba(6,9,19,0.86); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; padding: 24px; }
+    .btn { background: #2563eb; color: #fff; border: none; padding: 11px 24px; border-radius: 10px; font-size: 15px; font-weight: 600; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <canvas id="c"></canvas>
+  <div class="hud"><span>SCORE <span class="val" id="sc">0</span></span><span>LIVES <span class="val" id="lv">3</span></span></div>
+  <div class="overlay" id="ov">
+    <h1 id="title">Prism Breaker</h1>
+    <p id="desc" style="color:#94a3b8;max-width:340px;font-size:14px;">Slide the paddle with mouse, touch, or Left/Right keys to clear every prism brick.</p>
+    <button class="btn" id="btn">Launch Ball</button>
+  </div>
+  <script>
+    const c = document.getElementById('c'), ctx = c.getContext('2d');
+    const scEl = document.getElementById('sc'), lvEl = document.getElementById('lv');
+    const ov = document.getElementById('ov'), title = document.getElementById('title'), desc = document.getElementById('desc'), btn = document.getElementById('btn');
+    let w = 0, h = 0;
+    function resize() { w = c.width = window.innerWidth; h = c.height = window.innerHeight; }
+    window.addEventListener('resize', resize); resize();
+
+    let running = false, score = 0, lives = 3, padX = w / 2, padW = 110;
+    let ball = { x: w/2, y: h - 70, vx: 4.5, vy: -4.8, r: 8 };
+    let bricks = [];
+
+    function buildBricks() {
+      bricks = [];
+      const cols = Math.max(6, Math.floor((w - 60) / 76)), rows = 5;
+      const bw = (w - 60 - (cols - 1) * 8) / cols, bh = 22;
+      const colors = ['#3b82f6', '#0ea5e9', '#10b981', '#6366f1', '#14b8a6'];
+      for (let r = 0; r < rows; r++) for (let col = 0; col < cols; col++) {
+        bricks.push({ x: 30 + col * (bw + 8), y: 64 + r * (bh + 8), w: bw, h: bh, color: colors[r % colors.length], alive: true });
+      }
+    }
+
+    function start() {
+      score = 0; lives = 3; padX = w / 2;
+      ball = { x: w/2, y: h - 75, vx: 4.4, vy: -4.8, r: 8 };
+      buildBricks(); running = true; ov.style.display = 'none';
+    }
+    btn.addEventListener('click', start);
+    c.addEventListener('pointermove', e => { if (running) padX = Math.max(padW/2 + 8, Math.min(w - padW/2 - 8, e.clientX)); });
+    window.addEventListener('keydown', e => {
+      if (!running) return;
+      if (e.key === 'ArrowLeft' || e.key === 'a') padX = Math.max(padW/2 + 8, padX - 28);
+      if (e.key === 'ArrowRight' || e.key === 'd') padX = Math.min(w - padW/2 - 8, padX + 28);
+    });
+
+    function loop() {
+      requestAnimationFrame(loop);
+      ctx.fillStyle = '#060913'; ctx.fillRect(0, 0, w, h);
+
+      if (running) {
+        ball.x += ball.vx; ball.y += ball.vy;
+        if (ball.x < ball.r || ball.x > w - ball.r) ball.vx *= -1;
+        if (ball.y < ball.r) ball.vy *= -1;
+
+        const py = h - 42;
+        if (ball.vy > 0 && ball.y + ball.r >= py && ball.y - ball.r <= py + 14 && ball.x >= padX - padW/2 && ball.x <= padX + padW/2) {
+          const hit = (ball.x - padX) / (padW / 2);
+          ball.vx = hit * 6.5; ball.vy = -Math.abs(ball.vy);
+        }
+
+        let remaining = 0;
+        for (const b of bricks) {
+          if (!b.alive) continue;
+          remaining++;
+          if (ball.x + ball.r > b.x && ball.x - ball.r < b.x + b.w && ball.y + ball.r > b.y && ball.y - ball.r < b.y + b.h) {
+            b.alive = false; ball.vy *= -1; score += 25;
+          }
+        }
+        if (remaining === 0) {
+          running = false; title.textContent = 'Stage Cleared!'; desc.textContent = 'Score: ' + score; btn.textContent = 'Play Again'; ov.style.display = 'flex';
+        }
+        if (ball.y > h + 20) {
+          lives--;
+          if (lives <= 0) {
+            running = false; title.textContent = 'Game Over'; desc.textContent = 'Final Score: ' + score; btn.textContent = 'Retry'; ov.style.display = 'flex';
+          } else {
+            ball = { x: padX, y: h - 75, vx: 4.4, vy: -4.8, r: 8 };
+          }
+        }
+      }
+
+      for (const b of bricks) if (b.alive) {
+        ctx.fillStyle = b.color; ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, 5); ctx.fill();
+      }
+      ctx.fillStyle = '#e2e8f0'; ctx.beginPath(); ctx.roundRect(padX - padW/2, h - 42, padW, 12, 6); ctx.fill();
+      ctx.fillStyle = '#10b981'; ctx.beginPath(); ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2); ctx.fill();
+      scEl.textContent = score; lvEl.textContent = lives;
+    }
+    loop();
+  </script>
+</body>
+</html>

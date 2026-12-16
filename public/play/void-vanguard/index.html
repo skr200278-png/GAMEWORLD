@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <title>Void Vanguard</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    html, body { width: 100%; height: 100%; background: #050812; color: #f8fafc; font-family: system-ui, sans-serif; overflow: hidden; }
+    canvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
+    .hud { position: fixed; top: 12px; left: 12px; display: flex; gap: 14px; background: rgba(10,16,32,0.85); border: 1px solid rgba(59,130,246,0.3); padding: 8px 14px; border-radius: 10px; font-size: 13px; pointer-events: none; font-variant-numeric: tabular-nums; }
+    .val { color: #38bdf8; font-weight: 700; }
+    .overlay { position: fixed; inset: 0; background: rgba(5,8,18,0.86); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; padding: 24px; }
+    .overlay h1 { font-size: 28px; }
+    .overlay p { color: #94a3b8; max-width: 360px; font-size: 14px; line-height: 1.5; }
+    .btn { background: #10b981; color: #04120c; border: none; padding: 11px 24px; border-radius: 10px; font-size: 15px; font-weight: 700; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <canvas id="c"></canvas>
+  <div class="hud">
+    <span>SCORE <span class="val" id="sc">0</span></span>
+    <span>SHIELD <span class="val" id="hp">3</span></span>
+    <span>WAVE <span class="val" id="wv">1</span></span>
+  </div>
+  <div class="overlay" id="ov">
+    <h1 id="title">Void Vanguard</h1>
+    <p id="desc">Move your fighter with mouse, touch, or Arrow/WASD keys. Auto-fire plasma cannons to intercept incoming drones.</p>
+    <button class="btn" id="btn">Deploy Fighter</button>
+  </div>
+  <script>
+    const c = document.getElementById('c'), ctx = c.getContext('2d');
+    const scEl = document.getElementById('sc'), hpEl = document.getElementById('hp'), wvEl = document.getElementById('wv');
+    const ov = document.getElementById('ov'), title = document.getElementById('title'), desc = document.getElementById('desc'), btn = document.getElementById('btn');
+    let w = 0, h = 0;
+    function resize() { w = c.width = window.innerWidth; h = c.height = window.innerHeight; }
+    window.addEventListener('resize', resize); resize();
+
+    let running = false, score = 0, hp = 3, wave = 1, px = w/2, py = h - 80, tick = 0;
+    let bullets = [], enemies = [], stars = Array.from({length: 70}, () => ({x: Math.random(), y: Math.random(), s: Math.random()*2+0.5}));
+    const keys = {};
+    window.addEventListener('keydown', e => keys[e.key] = true);
+    window.addEventListener('keyup', e => keys[e.key] = false);
+    c.addEventListener('pointermove', e => { if (running) { px = e.clientX; py = Math.min(h - 40, Math.max(80, e.clientY)); } });
+
+    btn.addEventListener('click', () => {
+      score = 0; hp = 3; wave = 1; px = w/2; py = h - 80; bullets = []; enemies = []; tick = 0;
+      running = true; ov.style.display = 'none';
+    });
+
+    function loop() {
+      requestAnimationFrame(loop);
+      ctx.fillStyle = '#050812'; ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = 'rgba(148,163,184,0.45)';
+      for (const st of stars) {
+        st.y += 0.002 * st.s; if (st.y > 1) st.y = 0;
+        ctx.fillRect(st.x * w, st.y * h, st.s, st.s);
+      }
+
+      if (running) {
+        tick++;
+        if (keys.ArrowLeft || keys.a) px -= 7;
+        if (keys.ArrowRight || keys.d) px += 7;
+        if (keys.ArrowUp || keys.w) py -= 6;
+        if (keys.ArrowDown || keys.s) py += 6;
+        px = Math.max(24, Math.min(w - 24, px));
+        py = Math.max(60, Math.min(h - 32, py));
+
+        if (tick % 10 === 0) bullets.push({ x: px, y: py - 20 });
+        wave = 1 + Math.floor(score / 400);
+        if (tick % Math.max(14, 42 - wave * 3) === 0) {
+          enemies.push({ x: 30 + Math.random() * (w - 60), y: -24, r: 16, vy: 2.2 + wave * 0.35 + Math.random(), hp: 1 + (wave > 3 ? 1 : 0) });
+        }
+
+        ctx.fillStyle = '#38bdf8';
+        for (let i = bullets.length - 1; i >= 0; i--) {
+          bullets[i].y -= 11;
+          ctx.fillRect(bullets[i].x - 2, bullets[i].y - 10, 4, 14);
+          if (bullets[i].y < -20) bullets.splice(i, 1);
+        }
+
+        for (let i = enemies.length - 1; i >= 0; i--) {
+          const e = enemies[i]; e.y += e.vy;
+          ctx.fillStyle = '#1e293b'; ctx.strokeStyle = '#10b981'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(e.x, e.y + e.r); ctx.lineTo(e.x - e.r, e.y - e.r); ctx.lineTo(e.x + e.r, e.y - e.r); ctx.closePath(); ctx.fill(); ctx.stroke();
+
+          for (let j = bullets.length - 1; j >= 0; j--) {
+            if (Math.hypot(bullets[j].x - e.x, bullets[j].y - e.y) < e.r + 6) {
+              bullets.splice(j, 1); e.hp--;
+              if (e.hp <= 0) { score += 50; enemies.splice(i, 1); }
+              break;
+            }
+          }
+          if (enemies[i] && Math.hypot(e.x - px, e.y - py) < e.r + 16) {
+            enemies.splice(i, 1); hp--;
+            if (hp <= 0) {
+              running = false;
+              title.textContent = 'Hull Breached';
+              desc.textContent = 'Score: ' + score + ' · Wave Reached: ' + wave;
+              btn.textContent = 'Play Again';
+              ov.style.display = 'flex';
+            }
+          } else if (enemies[i] && e.y > h + 30) {
+            enemies.splice(i, 1);
+          }
+        }
+      }
+
+      // Player ship
+      ctx.fillStyle = '#2563eb'; ctx.strokeStyle = '#93c5fd'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(px, py - 20); ctx.lineTo(px - 18, py + 16); ctx.lineTo(px, py + 8); ctx.lineTo(px + 18, py + 16); ctx.closePath(); ctx.fill(); ctx.stroke();
+
+      scEl.textContent = score; hpEl.textContent = hp; wvEl.textContent = wave;
+    }
+    loop();
+  </script>
+</body>
+</html>

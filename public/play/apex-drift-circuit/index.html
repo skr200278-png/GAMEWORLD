@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <title>Apex Drift Circuit</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    html, body { width: 100%; height: 100%; background: #060913; color: #f8fafc; font-family: system-ui, -apple-system, sans-serif; overflow: hidden; }
+    canvas { display: block; width: 100%; height: 100%; }
+    .hud { position: fixed; top: 12px; left: 12px; right: 12px; display: flex; justify-content: space-between; align-items: center; pointer-events: none; font-variant-numeric: tabular-nums; }
+    .hud-box { background: rgba(10, 16, 32, 0.84); border: 1px solid rgba(59, 130, 246, 0.35); border-radius: 10px; padding: 8px 14px; font-size: 13px; display: flex; gap: 16px; }
+    .label { color: #94a3b8; font-size: 11px; margin-right: 4px; }
+    .val { color: #10b981; font-weight: 700; }
+    .overlay { position: fixed; inset: 0; background: rgba(6, 9, 19, 0.85); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; padding: 24px; }
+    .overlay h1 { font-size: 28px; letter-spacing: -0.02em; }
+    .overlay p { color: #94a3b8; max-width: 360px; font-size: 14px; line-height: 1.5; }
+    .btn { background: #2563eb; color: #fff; border: none; padding: 11px 24px; border-radius: 10px; font-size: 15px; font-weight: 600; cursor: pointer; }
+    .btn:hover { background: #3b82f6; }
+    .touch { position: fixed; bottom: 16px; left: 16px; right: 16px; display: none; justify-content: space-between; pointer-events: none; }
+    .touch button { pointer-events: auto; width: 64px; height: 54px; border-radius: 12px; border: 1px solid rgba(148,163,184,0.3); background: rgba(15,23,42,0.82); color: #fff; font-size: 18px; font-weight: 700; }
+    @media (pointer: coarse) { .touch { display: flex; } }
+  </style>
+</head>
+<body>
+  <canvas id="c"></canvas>
+  <div class="hud">
+    <div class="hud-box">
+      <span><span class="label">SCORE</span><span class="val" id="score">0</span></span>
+      <span><span class="label">SPEED</span><span class="val" id="speed">0</span> km/h</span>
+      <span><span class="label">BEST</span><span class="val" id="best">0</span></span>
+    </div>
+  </div>
+  <div class="touch">
+    <button id="leftBtn" aria-label="Steer Left">◀</button>
+    <button id="rightBtn" aria-label="Steer Right">▶</button>
+  </div>
+  <div class="overlay" id="overlay">
+    <h1 id="ovTitle">Apex Drift Circuit</h1>
+    <p id="ovDesc">Dodge traffic cones and rival night racers on the wet highway. Use A/D or Arrow Keys (or touch buttons) to steer.</p>
+    <button class="btn" id="startBtn">Start Race</button>
+  </div>
+  <script>
+    const canvas = document.getElementById('c');
+    const ctx = canvas.getContext('2d');
+    const scoreEl = document.getElementById('score');
+    const speedEl = document.getElementById('speed');
+    const bestEl = document.getElementById('best');
+    const overlay = document.getElementById('overlay');
+    const ovTitle = document.getElementById('ovTitle');
+    const ovDesc = document.getElementById('ovDesc');
+    const startBtn = document.getElementById('startBtn');
+
+    let w = 0, h = 0;
+    function resize() { w = canvas.width = window.innerWidth; h = canvas.height = window.innerHeight; }
+    window.addEventListener('resize', resize);
+    resize();
+
+    const keys = { left: false, right: false };
+    window.addEventListener('keydown', e => {
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = true;
+      if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = true;
+    });
+    window.addEventListener('keyup', e => {
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = false;
+      if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = false;
+    });
+    const bindTouch = (id, k) => {
+      const el = document.getElementById(id);
+      el.addEventListener('touchstart', e => { e.preventDefault(); keys[k] = true; });
+      el.addEventListener('touchend', e => { e.preventDefault(); keys[k] = false; });
+    };
+    bindTouch('leftBtn', 'left');
+    bindTouch('rightBtn', 'right');
+
+    let running = false, score = 0, best = 0, roadOffset = 0, speed = 5.5;
+    let carX = 0.5, carTilt = 0, obstacles = [], particles = [], spawnTimer = 0;
+
+    function resetGame() {
+      score = 0; speed = 5.5; carX = 0.5; carTilt = 0; obstacles = []; particles = []; spawnTimer = 0;
+      running = true; overlay.style.display = 'none';
+    }
+    startBtn.addEventListener('click', resetGame);
+
+    function loop() {
+      requestAnimationFrame(loop);
+      const roadW = Math.min(460, w * 0.78);
+      const roadLeft = (w - roadW) / 2;
+      const laneW = roadW / 4;
+
+      ctx.fillStyle = '#060913';
+      ctx.fillRect(0, 0, w, h);
+
+      // Road surface
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(roadLeft, 0, roadW, h);
+      ctx.fillStyle = '#3b82f6';
+      ctx.fillRect(roadLeft - 4, 0, 4, h);
+      ctx.fillStyle = '#10b981';
+      ctx.fillRect(roadLeft + roadW, 0, 4, h);
+
+      // Dashed lanes
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.25)';
+      for (let i = 1; i < 4; i++) {
+        const lx = roadLeft + laneW * i;
+        for (let y = (roadOffset % 60) - 60; y < h; y += 60) {
+          ctx.fillRect(lx - 2, y, 4, 30);
+        }
+      }
+
+      if (running) {
+        roadOffset += speed * 1.8;
+        speed = Math.min(13.5, speed + 0.0022);
+        score += Math.round(speed * 0.4);
+        if (score > best) best = score;
+
+        let dir = 0;
+        if (keys.left) dir -= 1;
+        if (keys.right) dir += 1;
+        carX = Math.max(0.08, Math.min(0.92, carX + dir * 0.015));
+        carTilt += (dir * 0.22 - carTilt) * 0.2;
+
+        if (Math.abs(dir) > 0) {
+          particles.push({
+            x: roadLeft + carX * roadW + (Math.random() - 0.5) * 14,
+            y: h - 55,
+            vx: -dir * 1.4,
+            vy: 2.8,
+            life: 1
+          });
+        }
+
+        spawnTimer -= 1;
+        if (spawnTimer <= 0) {
+          const lane = Math.floor(Math.random() * 4);
+          const type = Math.random() > 0.35 ? 'car' : 'orb';
+          obstacles.push({
+            x: roadLeft + lane * laneW + laneW / 2,
+            y: -50,
+            w: type === 'car' ? Math.min(44, laneW * 0.54) : 22,
+            h: type === 'car' ? 74 : 22,
+            type,
+            spd: type === 'car' ? speed * 0.72 : speed
+          });
+          spawnTimer = Math.max(22, Math.floor(54 - speed * 2.5));
+        }
+
+        const px = roadLeft + carX * roadW;
+        const py = h - 90;
+
+        for (let i = obstacles.length - 1; i >= 0; i--) {
+          const o = obstacles[i];
+          o.y += o.spd;
+          if (o.type === 'car') {
+            ctx.fillStyle = '#1e293b';
+            ctx.strokeStyle = '#ef4444';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.roundRect(o.x - o.w/2, o.y - o.h/2, o.w, o.h, 8);
+            ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#ef4444';
+            ctx.fillRect(o.x - o.w/2 + 5, o.y + o.h/2 - 8, 8, 4);
+            ctx.fillRect(o.x + o.w/2 - 13, o.y + o.h/2 - 8, 8, 4);
+          } else {
+            ctx.fillStyle = '#10b981';
+            ctx.beginPath();
+            ctx.arc(o.x, o.y, 11, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          if (Math.abs(o.x - px) < (o.w/2 + 18) && Math.abs(o.y - py) < (o.h/2 + 30)) {
+            if (o.type === 'orb') {
+              score += 150;
+              obstacles.splice(i, 1);
+              continue;
+            } else {
+              running = false;
+              ovTitle.textContent = 'Circuit Crash';
+              ovDesc.textContent = 'Final Score: ' + score + ' · Top Speed: ' + Math.round(speed * 26) + ' km/h';
+              startBtn.textContent = 'Race Again';
+              overlay.style.display = 'flex';
+            }
+          }
+          if (o.y > h + 80) obstacles.splice(i, 1);
+        }
+
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.x += p.vx; p.y += p.vy; p.life -= 0.05;
+          ctx.fillStyle = 'rgba(59, 130, 246,' + p.life + ')';
+          ctx.fillRect(p.x, p.y, 4, 6);
+          if (p.life <= 0) particles.splice(i, 1);
+        }
+      }
+
+      // Player car
+      const cx = roadLeft + carX * roadW;
+      const cy = h - 90;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(carTilt);
+      ctx.fillStyle = '#0ea5e9';
+      ctx.beginPath();
+      ctx.roundRect(-20, -36, 40, 72, 10);
+      ctx.fill();
+      ctx.fillStyle = '#060913';
+      ctx.beginPath();
+      ctx.roundRect(-14, -18, 28, 22, 4);
+      ctx.fill();
+      ctx.fillStyle = '#93c5fd';
+      ctx.fillRect(-15, -36, 9, 5);
+      ctx.fillRect(6, -36, 9, 5);
+      ctx.restore();
+
+      scoreEl.textContent = score;
+      speedEl.textContent = Math.round(speed * 26);
+      bestEl.textContent = best;
+    }
+    loop();
+  </script>
+</body>
+</html>

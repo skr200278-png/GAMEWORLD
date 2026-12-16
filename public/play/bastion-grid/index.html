@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Bastion Grid</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    body { min-height: 100vh; background: #060913; color: #f8fafc; font-family: system-ui, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 16px; }
+    .hud { display: flex; gap: 18px; font-size: 14px; font-variant-numeric: tabular-nums; }
+    .val { color: #10b981; font-weight: 700; }
+    .grid { display: grid; grid-template-columns: repeat(6, 52px); gap: 6px; background: #0f172a; padding: 12px; border-radius: 12px; border: 1px solid rgba(59,130,246,0.3); }
+    .cell { width: 52px; height: 52px; border-radius: 8px; border: 1px solid rgba(148,163,184,0.16); background: #1e293b; color: #f8fafc; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 15px; }
+    .cell.p1 { background: #1d4ed8; border-color: #60a5fa; }
+    .cell.p2 { background: #047857; border-color: #34d399; }
+    .btn { background: #2563eb; color: #fff; border: none; padding: 8px 18px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div class="hud">
+    <span>YOU (BLUE): <span class="val" id="s1">0</span></span>
+    <span>AI (EMERALD): <span class="val" id="s2">0</span></span>
+    <span id="status">Your Turn — Claim a Node</span>
+  </div>
+  <div class="grid" id="grid"></div>
+  <button class="btn" id="reset">Reset Grid</button>
+  <script>
+    const gridEl = document.getElementById('grid'), s1El = document.getElementById('s1'), s2El = document.getElementById('s2'), stEl = document.getElementById('status');
+    let cells = [], turn = 1;
+
+    function init() {
+      cells = Array.from({ length: 36 }, () => ({ owner: 0, val: Math.floor(Math.random() * 5) + 1 }));
+      turn = 1; stEl.textContent = 'Your Turn — Claim a Node';
+      render();
+    }
+
+    function neighbors(idx) {
+      const r = Math.floor(idx / 6), c = idx % 6, res = [];
+      if (r > 0) res.push(idx - 6);
+      if (r < 5) res.push(idx + 6);
+      if (c > 0) res.push(idx - 1);
+      if (c < 5) res.push(idx + 1);
+      return res;
+    }
+
+    function claim(idx, player) {
+      cells[idx].owner = player;
+      for (const nb of neighbors(idx)) {
+        if (cells[nb].owner !== 0 && cells[nb].owner !== player && cells[idx].val > cells[nb].val) {
+          cells[nb].owner = player;
+        }
+      }
+    }
+
+    function checkEnd() {
+      if (cells.every(c => c.owner !== 0)) {
+        const p1 = cells.filter(c => c.owner === 1).reduce((a, b) => a + b.val, 0);
+        const p2 = cells.filter(c => c.owner === 2).reduce((a, b) => a + b.val, 0);
+        stEl.textContent = p1 > p2 ? 'Sector Secured! You Win.' : p1 < p2 ? 'AI Dominated the Grid.' : 'Tactical Draw!';
+        return true;
+      }
+      return false;
+    }
+
+    function aiMove() {
+      const open = cells.map((c, i) => ({ c, i })).filter(x => x.c.owner === 0);
+      if (!open.length) return;
+      open.sort((a, b) => b.c.val - a.c.val);
+      claim(open[0].i, 2);
+      turn = 1;
+      if (!checkEnd()) stEl.textContent = 'Your Turn — Claim a Node';
+      render();
+    }
+
+    function render() {
+      gridEl.innerHTML = '';
+      let p1 = 0, p2 = 0;
+      cells.forEach((cell, idx) => {
+        if (cell.owner === 1) p1 += cell.val;
+        if (cell.owner === 2) p2 += cell.val;
+        const btn = document.createElement('button');
+        btn.className = 'cell' + (cell.owner === 1 ? ' p1' : cell.owner === 2 ? ' p2' : '');
+        btn.textContent = cell.val;
+        btn.disabled = cell.owner !== 0 || turn !== 1;
+        btn.addEventListener('click', () => {
+          if (turn !== 1 || cell.owner !== 0) return;
+          claim(idx, 1);
+          turn = 2;
+          render();
+          if (!checkEnd()) { stEl.textContent = 'AI Calculating...'; setTimeout(aiMove, 260); }
+        });
+        gridEl.appendChild(btn);
+      });
+      s1El.textContent = p1; s2El.textContent = p2;
+    }
+
+    document.getElementById('reset').addEventListener('click', init);
+    init();
+  </script>
+</body>
+</html>

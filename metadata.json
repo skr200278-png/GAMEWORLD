@@ -1,0 +1,6 @@
+{
+  "name": "GAMEWORLD",
+  "description": "Play More. Explore More. A modern HTML5 online gaming portal featuring curated action, racing, puzzle, sports, and strategy games.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
