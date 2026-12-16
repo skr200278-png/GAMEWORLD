@@ -110,6 +110,10 @@ export function GamePlayerPage() {
   }, [games, game, sameCategoryGames]);
 
   const handleStartPlay = () => {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      showToast('You are currently offline. Internet connection is required to load and play online HTML5 games.', 'error');
+      return;
+    }
     if (!game || !hasValidSource) return;
     setIframeError(false);
     setIsPlaying(true);

@@ -171,7 +171,7 @@ export const DEFAULT_SITE_SETTINGS: Omit<SiteSettings, 'updatedAt'> = {
     youtube: '',
     github: '',
   },
-  adsEnabled: true,
+  adsEnabled: false,
   adConfig: {
     provider: 'adsterra',
     homeBanner: {
