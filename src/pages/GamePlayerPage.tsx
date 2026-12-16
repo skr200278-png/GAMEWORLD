@@ -383,7 +383,7 @@ export function GamePlayerPage() {
                     className="mt-5 sm:mt-7 inline-flex h-12 sm:h-14 items-center gap-2.5 sm:gap-3 rounded-2xl px-7 sm:px-9 text-base sm:text-lg font-extrabold shadow-2xl transition-transform duration-200 hover:scale-105"
                   >
                     <Play className="h-5 w-5 sm:h-6 sm:w-6 fill-current" />
-                    Play Game
+                    Let's Play!
                   </button>
                 </div>
               </div>
